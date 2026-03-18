@@ -1,0 +1,50 @@
+# Unreal Engine plugin (.gitignore)
+# Keep: Source/, Shaders/, Content/, Resources/, Config/, *.uplugin
+
+# Build products
+Binaries/
+Build/
+Intermediate/
+
+# Runtime/generated data
+Saved/
+DerivedDataCache/
+
+# IDE/editor files
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userprefs
+*.VC.db
+*.VC.VC.opendb
+*.opensdf
+*.sdf
+*.ipch
+
+# Logs, dumps, profiling
+*.log
+*.dmp
+*.pdb
+*.prof
+*.trace
+
+# OS cruft
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Unreal generated project files
+*.xcodeproj
+*.xcworkspace
+*.sln
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.VC.opendb
+
+# Rider for Unreal
+.Rider/
+.idea/.idea*/
+

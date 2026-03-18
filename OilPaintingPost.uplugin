@@ -1,0 +1,22 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1",
+  "FriendlyName": "Oil Painting Post Process",
+  "Description": "Custom oil-painting style post process implemented via ISceneViewExtension and global shaders.",
+  "Category": "Rendering",
+  "CreatedBy": "OilPaintingPost Plugin",
+  "CreatedByURL": "",
+  "DocsURL": "",
+  "EnabledByDefault": true,
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "SupportURL": "",
+  "Modules": [
+    {
+      "Name": "OilPaintingPost",
+      "Type": "Runtime",
+      "LoadingPhase": "PostConfigInit"
+    }
+  ]
+}
