@@ -4,6 +4,7 @@
 #include "HAL/IConsoleManager.h"
 #include "PostProcess/PostProcessMaterialInputs.h"
 #include "RendererInterface.h"
+#include "SceneRenderTargetParameters.h"
 #include "SceneView.h"
 #include "SceneViewExtension.h"
 #include "ScreenPass.h"
@@ -45,6 +46,7 @@ public:
 	BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
 		SHADER_PARAMETER_RDG_TEXTURE(Texture2D, SceneColorTexture)
 		SHADER_PARAMETER_SAMPLER(SamplerState, SceneColorSampler)
+		SHADER_PARAMETER_STRUCT_INCLUDE(FSceneTextureShaderParameters, SceneTextures)
 		SHADER_PARAMETER(float, OilStrength)
 		SHADER_PARAMETER(float, BlurRadius)
 		SHADER_PARAMETER(float, NoiseStrength)
@@ -140,6 +142,7 @@ FScreenPassTexture FOilPaintingViewExtension::AddOilPaintingPass(
 	FOilPaintingPS::FParameters* PassParameters = GraphBuilder.AllocParameters<FOilPaintingPS::FParameters>();
 	PassParameters->SceneColorTexture = SceneColor.Texture;
 	PassParameters->SceneColorSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+	PassParameters->SceneTextures = Inputs.SceneTextures;
 	// Shader 参数：从 CVar 读取并计算屏幕尺寸
 	const FIntPoint ViewSize = SceneColor.ViewRect.Size();
 	const FVector2f InvScreenSize(

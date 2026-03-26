@@ -1,6 +1,7 @@
 // Oil-painting post process shader.
 // Stage 1: quantization + bilateral blur + noise, uses engine FScreenPassVS for vertex.
 #include "/Engine/Private/Common.ush"
+#include "/Engine/Private/SceneTexturesCommon.ush"
 // C++ FParameters -> HLSL
 Texture2D SceneColorTexture;
 SamplerState SceneColorSampler;
@@ -23,6 +24,48 @@ float3 ApplyNoise(float2 uv, float3 color)
     float noise = (n - 0.5) * 2.0;          // [-1,1]
     float3 noisy = color + NoiseStrength * noise;
     return saturate(noisy);
+}
+
+float DepthEdgeMask(float2 uv)
+{
+    // Depth is fetched from SceneTexturesStruct (device Z). We only need local discontinuities for outlining.
+    float2 step = InvScreenSize;
+
+    float d0 = LookupDeviceZ(uv);
+
+    // 1px ring
+    float d1 = LookupDeviceZ(uv + float2(step.x, 0));
+    float d2 = LookupDeviceZ(uv + float2(-step.x, 0));
+    float d3 = LookupDeviceZ(uv + float2(0, step.y));
+    float d4 = LookupDeviceZ(uv + float2(0, -step.y));
+
+    // 2px ring (thicker outlines)
+    float2 step2 = step * 2.0;
+    float e1 = LookupDeviceZ(uv + float2(step2.x, 0));
+    float e2 = LookupDeviceZ(uv + float2(-step2.x, 0));
+    float e3 = LookupDeviceZ(uv + float2(0, step2.y));
+    float e4 = LookupDeviceZ(uv + float2(0, -step2.y));
+
+    float diff1 = max(max(abs(d0 - d1), abs(d0 - d2)), max(abs(d0 - d3), abs(d0 - d4)));
+    float diff2 = max(max(abs(d0 - e1), abs(d0 - e2)), max(abs(d0 - e3), abs(d0 - e4)));
+    float diff = max(diff1, 0.85 * diff2);
+
+    // Defaults (no C++ parameters): tuned for typical UE device-Z gradients
+    const float EdgeThreshold = 0.0008;
+    const float EdgeScale     = 900.0;
+    return saturate((diff - EdgeThreshold) * EdgeScale);
+}
+
+float3 ColorPosterize(float2 uv, float3 color)
+{
+    // Harder posterization (less "soft"), with very small dither to avoid banding.
+    const float Steps = 8.0;
+    float dither = (Hash12(uv / max(InvScreenSize, 1e-6.xx)) - 0.5) * (0.25 / Steps);
+    float3 c = saturate(color + dither);
+
+    float3 q = floor(c * Steps + 0.5) / Steps;
+    const float Amount = 0.92;
+    return lerp(c, q, Amount);
 }
 // Kuwahara 滤波（4 区域），用于油画式块状平滑
 float3 KuwaharaFilter(float2 uv, int radius)
@@ -116,11 +159,21 @@ float4 MainPS(noperspective float4 UVAndScreenPos : TEXCOORD0) : SV_Target0
     // 1. 全局 Kuwahara，生成基础块状颜色
     float3 kuwaharaBase = KuwaharaFilter(uv, baseRadius);
 
-    // 2. 可选噪声调制（通过 NoiseStrength 控制强度）
-    float3 stylized = ApplyNoise(uv, kuwaharaBase);
+    // 2. 颜色量化
+    float3 poster = ColorPosterize(uv, kuwaharaBase);
 
-    // 3. 与原图按整体强度混合
-    float strength    = saturate(OilStrength);
+    // 3. 可选噪声调制（通过 NoiseStrength 控制强度）
+    float3 stylized = ApplyNoise(uv, poster);
+
+    // 4. 深度边缘描边 + 边缘处减弱油画化
+    float edge = DepthEdgeMask(uv);
+    const float OutlineStrength = 0.65;
+    const float OutlineHardness = 1.4;
+    float edgeHard = saturate(pow(edge, OutlineHardness));
+    stylized = lerp(stylized, stylized * (1.0 - OutlineStrength), edgeHard);
+
+    // 5. 与原图按整体强度混合（边缘处降低强度，避免把轮廓抹掉）
+    float strength    = saturate(OilStrength) * (1.0 - 0.80 * edgeHard);
     float3 finalColor = lerp(srcColor, stylized, strength);
 
     return float4(saturate(finalColor), saturate(src.a));
